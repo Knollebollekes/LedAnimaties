@@ -7,7 +7,10 @@
 #pragma once
 
 // --- Aansluiting ---------------------------------------------
-#define DATA_PIN        14       // op welke pin van de ESP32 zit de datadraad?
+// Welke soort ESP32-bordje? "esp32" = de gewone, "esp32c3" = de kleine C3.
+// Let op: een ESP32-C3 heeft geen pin 14; gebruik daar bijvoorbeeld pin 4.
+#define ESP32_SOORT     "esp32c3"   // kleine ESP32-C3 in de kleding
+#define DATA_PIN        4        // ESP32-C3: pin 4 (pin 14 bestaat niet op de C3)
 #define LED_TYPE        WS2812B  // soort ledjes
 #define KLEURVOLGORDE   GRB      // klopt rood/groen niet? probeer RGB
 
@@ -38,4 +41,4 @@
 
 // --- Veiligheid en stroom ------------------------------------
 #define HELDERHEID        40     // 0 t/m 255. Buiten is 40-80 al fel genoeg!
-#define MAX_MILLIAMPERE   1500   // powerbank (meestal 2-3 A per poort); ruim eronder
+#define MAX_MILLIAMPERE   1000   // stroom loopt via de USB-poort van het bordje: niet te veel

@@ -7,6 +7,9 @@
 #pragma once
 
 // --- Aansluiting ---------------------------------------------
+// Welke soort ESP32-bordje? "esp32" = de gewone, "esp32c3" = de kleine C3.
+// Let op: een ESP32-C3 heeft geen pin 14; gebruik daar bijvoorbeeld pin 4.
+#define ESP32_SOORT     "esp32"
 #define DATA_PIN        14       // op welke pin van de ESP32 zit de datadraad?
 #define LED_TYPE        WS2812B  // soort ledjes
 #define KLEURVOLGORDE   GRB      // klopt rood/groen niet? probeer RGB

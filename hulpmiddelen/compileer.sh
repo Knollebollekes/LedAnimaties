@@ -11,7 +11,10 @@ if [ ! -x "$DOEL/arduino-cli" ]; then
 fi
 "$DOEL/arduino-cli" config set network.proxy "${HTTPS_PROXY:-}" >/dev/null 2>&1
 set -o pipefail
-"$DOEL/arduino-cli" compile --fqbn esp32:esp32:esp32 \
+# Welke soort ESP32? Staat in instellingen.h (ESP32_SOORT), anders de gewone.
+SOORT=$(grep -oP '^#define\s+ESP32_SOORT\s+"\K\w+' "$1/instellingen.h" 2>/dev/null || true)
+SOORT=${SOORT:-esp32}
+"$DOEL/arduino-cli" compile --fqbn "esp32:esp32:$SOORT" \
   --libraries "$DOEL/libraries" \
   --build-property "runtime.tools.ctags.path=$DOEL/ctags" \
   "$1" 2>&1 | grep -v "Error initializing\|Loading index\|discovery\|Downloading index\|Some indexes"

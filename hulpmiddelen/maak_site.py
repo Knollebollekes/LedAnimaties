@@ -40,7 +40,25 @@ REPO = HIER.parent
 sys.path.insert(0, str(HIER))
 from maak_voorbeeld import simuleer, lees_omschrijving  # noqa: E402
 
-FQBN = "esp32:esp32:esp32"
+FQBN = "esp32:esp32:esp32"   # standaard; per groep te kiezen met ESP32_SOORT
+
+# Welke soorten ESP32 we kennen: arduino-naam, naam voor de "Zet op ESP32"-knop,
+# chipnaam voor esptool, en waar de bootloader staat.
+BORDEN = {
+    "esp32":   {"fqbn": "esp32:esp32:esp32",   "familie": "ESP32",    "chip": "esp32",   "bootloader": "0x1000"},
+    "esp32c3": {"fqbn": "esp32:esp32:esp32c3", "familie": "ESP32-C3", "chip": "esp32c3", "bootloader": "0x0"},
+}
+
+
+def bord_van(schets: pathlib.Path) -> dict:
+    """Lees ESP32_SOORT uit de instellingen.h van de animatie (standaard: esp32)."""
+    inst = schets / "instellingen.h"
+    tekst = inst.read_text(encoding="utf-8") if inst.exists() else ""
+    m = re.search(r'^#define\s+ESP32_SOORT\s+"(\w+)"', tekst, re.M)
+    soort = m.group(1) if m else "esp32"
+    if soort not in BORDEN:
+        raise SystemExit(f"{schets}: onbekende ESP32_SOORT '{soort}' (ken: {', '.join(BORDEN)})")
+    return {"soort": soort, **BORDEN[soort]}
 HULP = pathlib.Path(os.environ.get("HULPMIDDELEN_MAP", pathlib.Path.home() / ".ledanimaties"))
 
 
@@ -101,9 +119,9 @@ def esptool_cmd() -> list:
     raise RuntimeError("esptool niet gevonden (pip install esptool)")
 
 
-def compileer(cli: str, schets: pathlib.Path, doel_bin: pathlib.Path) -> tuple[bool, str]:
+def compileer(cli: str, schets: pathlib.Path, doel_bin: pathlib.Path, bord: dict) -> tuple[bool, str]:
     with tempfile.TemporaryDirectory() as tmp:
-        cmd = [cli, "compile", "--fqbn", FQBN, "--output-dir", tmp]
+        cmd = [cli, "compile", "--fqbn", bord["fqbn"], "--output-dir", tmp]
         if (HULP / "libraries").exists():
             cmd += ["--libraries", str(HULP / "libraries")]
         if (HULP / "ctags" / "ctags").exists():
@@ -121,9 +139,9 @@ def compileer(cli: str, schets: pathlib.Path, doel_bin: pathlib.Path) -> tuple[b
             shutil.copy(merged, doel_bin)
         else:
             cmd = esptool_cmd() + [
-                "--chip", "esp32", "merge_bin", "-o", str(doel_bin),
+                "--chip", bord["chip"], "merge_bin", "-o", str(doel_bin),
                 "--flash_mode", "keep", "--flash_freq", "keep", "--flash_size", "keep",
-                "0x1000", str(t / f"{naam}.bootloader.bin"),
+                bord["bootloader"], str(t / f"{naam}.bootloader.bin"),
                 "0x8000", str(t / f"{naam}.partitions.bin"),
                 "0xe000", boot_app0(),
                 "0x10000", str(t / f"{naam}.bin"),
@@ -162,14 +180,14 @@ def vingerafdruk(schets: pathlib.Path, gereedschap: str) -> str:
     return h.hexdigest()[:20]
 
 
-def compileer_of_uit_opslag(cli, schets, doel_bin, gereedschap, gebruikt):
-    afdruk = vingerafdruk(schets, gereedschap)
+def compileer_of_uit_opslag(cli, schets, doel_bin, gereedschap, gebruikt, bord):
+    afdruk = vingerafdruk(schets, gereedschap + bord["fqbn"])
     gebruikt.add(afdruk)
     bin_opslag, txt_opslag = OPSLAG / f"{afdruk}.bin", OPSLAG / f"{afdruk}.txt"
     if bin_opslag.exists():
         shutil.copy(bin_opslag, doel_bin)
         return True, (txt_opslag.read_text() if txt_opslag.exists() else ""), True
-    ok, melding = compileer(cli, schets, doel_bin)
+    ok, melding = compileer(cli, schets, doel_bin, bord)
     if ok:
         OPSLAG.mkdir(parents=True, exist_ok=True)
         shutil.copy(doel_bin, bin_opslag)
@@ -225,9 +243,11 @@ def main():
         }
         print(f"→ {rel}", flush=True)
 
+        bord = bord_van(schets)
+        item["bord"] = bord["familie"]
         t0 = time.time()
         ok, melding, uit_opslag = compileer_of_uit_opslag(
-            cli, schets, uit / "firmware" / f"{ident}.bin", gereedschap, gebruikt)
+            cli, schets, uit / "firmware" / f"{ident}.bin", gereedschap, gebruikt, bord)
         if uit_opslag:
             print("   niet veranderd: firmware uit de opslag", flush=True)
         else:
@@ -239,7 +259,7 @@ def main():
                 "version": versie,
                 "new_install_prompt_erase": False,
                 "new_install_improv_wait_time": 0,
-                "builds": [{"chipFamily": "ESP32", "parts": [{"path": f"{ident}.bin?v={versie}", "offset": 0}]}],
+                "builds": [{"chipFamily": bord["familie"], "parts": [{"path": f"{ident}.bin?v={versie}", "offset": 0}]}],
             }
             (uit / "firmware" / f"{ident}.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         else:
