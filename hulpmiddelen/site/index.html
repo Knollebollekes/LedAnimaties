@@ -80,6 +80,9 @@
   .status small { color: var(--zacht); }
   @keyframes knipper { 50% { opacity: .25; } }
 
+  .bord { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: .7em;
+          font-weight: 600; vertical-align: middle; background: var(--geel); color: #222; }
+
   footer { text-align: center; color: var(--zacht); font-size: .85rem; padding: 0 16px 40px; }
   footer a { color: var(--blauw); }
 </style>
@@ -181,7 +184,7 @@ function maakKaart(a) {
   const acties = el('div', { class: 'acties' });
   if (a.ok) {
     const knop = el('esp-web-install-button', { manifest: `firmware/${a.id}.json?v=${VERSIE}` });
-    knop.append(el('button', { class: 'knop', slot: 'activate', text: 'Zet op ESP32' }));
+    knop.append(el('button', { class: 'knop', slot: 'activate', text: 'Zet op ' + (a.bord || 'ESP32') }));
     knop.append(el('button', { class: 'knop', slot: 'unsupported', disabled: '', text: 'Alleen in Chrome/Edge' }));
     knop.append(el('button', { class: 'knop', slot: 'not-allowed', disabled: '', text: 'Alleen via https' }));
     acties.append(knop);
@@ -196,7 +199,8 @@ function maakKaart(a) {
   const kaart = el('article', { class: 'kaart' + (a.ok ? '' : ' kapot') },
     el('div', { class: 'scherm' }, canvas),
     el('div', { class: 'inhoud' },
-      el('h3', { text: a.titel }),
+      el('h3', { text: a.titel },
+        a.bord && a.bord !== 'ESP32' ? el('span', { class: 'bord', text: 'voor ' + a.bord }) : null),
       a.wat ? el('p', { class: 'wat', text: a.wat }) : null,
       a.door ? el('p', { class: 'door', text: 'Bedacht door ' + a.door }) : null,
       fout, acties));
